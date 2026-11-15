@@ -1,4 +1,4 @@
-"""Step 1.4 – Capacity readout: people compared with the number of seats, plus a coloured bar."""
+"""Step 1.4 – people compared with the number of seats (green < 60 %, yellow < 90 %, red above)."""
 from __future__ import annotations
 
 import sys
@@ -11,8 +11,6 @@ from rcv.detection import PersonDetector  # noqa: E402
 
 
 class CapacityReadout(VideoStep):
-    """Head count vs. seats: green < 60 %, yellow < 90 %, red above."""
-
     title = "1.4 Capacity Readout"
 
     def __init__(self):
@@ -25,10 +23,10 @@ class CapacityReadout(VideoStep):
         for person in people:
             self.renderer.box(frame, person.box)
 
-        load = len(people) / max(1, self.seats)
-        bottom = self.renderer.panel(frame, [f"Gaeste: {len(people)} / {self.seats}",
-                                             f"Auslastung: {load:.0%}"])
-        self.renderer.progress_bar(frame, load, (12, bottom + 8))
+        occupancy = len(people) / max(1, self.seats)
+        panel_bottom = self.renderer.panel(frame, [f"Gaeste: {len(people)} / {self.seats}",
+                                                   f"Auslastung: {occupancy:.0%}"])
+        self.renderer.progress_bar(frame, occupancy, (12, panel_bottom + 8))
         return frame
 
 

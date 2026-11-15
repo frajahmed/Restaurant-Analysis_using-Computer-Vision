@@ -1,4 +1,4 @@
-"""Step 1.2 – People detection: keep only class 0 ("person") above a minimum confidence."""
+"""Step 1.2 – keep only the class "person" above a minimum confidence."""
 from __future__ import annotations
 
 import sys
@@ -11,13 +11,10 @@ from rcv.detection import PersonDetector  # noqa: E402
 
 
 class PeopleDetection(VideoStep):
-    """Draws a box with the confidence score around every detected person."""
-
     title = "1.2 People Detection"
 
     def __init__(self):
         super().__init__()
-        # PersonDetector passes classes=[0] and conf=... to YOLO for us.
         self.detector = PersonDetector(self.config.model, self.config.conf)
 
     def process(self, frame, now):

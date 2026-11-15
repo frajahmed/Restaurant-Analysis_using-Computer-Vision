@@ -1,8 +1,4 @@
-"""Step 2.5 – People per table.
-
-Number of seated people inside each table polygon. The raw number still jumps
-whenever someone is hidden for a moment – step 2.6 fixes that.
-"""
+"""Step 2.5 – seated people per table. The number still jumps when someone is hidden; step 2.6 fixes that."""
 from __future__ import annotations
 
 import sys
@@ -20,7 +16,6 @@ class PeoplePerTable(VideoStep):
 
     def __init__(self):
         super().__init__()
-        # From here on the full pipeline (detect → dedupe → posture → tables) is reused.
         self.analyzer = RestaurantAnalyzer(self.config)
 
     def process(self, frame, now):
@@ -30,11 +25,11 @@ class PeoplePerTable(VideoStep):
         for table in tables:
             color = Renderer.STATE_COLORS[table.state]
             self.renderer.polygon(frame, table.area, color)
-            self.renderer.label(frame, f"{table.id}: {table.raw_count}/{table.seats} Gaeste",
+            self.renderer.label(frame, f"{table.id}: {table.seated_in_frame}/{table.seats} Gaeste",
                                 table.area.top_point, color)
 
         self.renderer.people(frame, result.people)
-        self.renderer.panel(frame, [f"Gaeste an Tischen: {tables.raw_guests}"])
+        self.renderer.panel(frame, [f"Gaeste an Tischen: {tables.seated_in_frame}"])
         return frame
 
 

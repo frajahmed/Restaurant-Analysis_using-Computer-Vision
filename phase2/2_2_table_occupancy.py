@@ -1,9 +1,5 @@
-"""Step 2.2 – Table occupancy.
-
-Tables are polygons from ``config.json`` (draw them with ``python main.py tables``).
-A person belongs to a table when their reference point lies inside its polygon.
-In this step a table is "occupied" as soon as anybody is inside – no delay yet.
-"""
+"""Step 2.2 – a table is occupied as soon as someone's seat point lies inside its polygon (no delay yet).
+Draw the tables with: python main.py tables"""
 from __future__ import annotations
 
 import sys
@@ -23,24 +19,24 @@ class TableOccupancy(VideoStep):
     def __init__(self):
         super().__init__()
         self.detector = PersonDetector(self.config.model, self.config.conf)
-        self.duplicates = DuplicateFilter(self.config.dedupe_iou, self.config.dedupe_contain)
+        self.duplicate_filter = DuplicateFilter(self.config.dedupe_iou, self.config.dedupe_contain)
         self.tables = TableManager.from_config(self.config)
 
     def process(self, frame, now):
-        people = self.duplicates.apply(self.detector.detect(frame))
-        per_table = self.tables.assign(people)
+        people = self.duplicate_filter.remove_duplicates(self.detector.detect(frame))
+        people_per_table = self.tables.assign_to_tables(people)
 
-        busy = 0
+        occupied_tables = 0
         for table in self.tables:
-            occupied = len(per_table[table.id]) > 0
-            busy += occupied
+            occupied = len(people_per_table[table.id]) > 0
+            occupied_tables += occupied
             color = Color.RED if occupied else Color.GREEN
             self.renderer.polygon(frame, table.area, color)
             self.renderer.label(frame, f"{table.id} {'belegt' if occupied else 'frei'}",
                                 table.area.top_point, color)
 
         self.renderer.people(frame, people)
-        self.renderer.panel(frame, [f"Tische belegt: {busy}/{len(self.tables)}"])
+        self.renderer.panel(frame, [f"Tische belegt: {occupied_tables}/{len(self.tables)}"])
         return frame
 
 

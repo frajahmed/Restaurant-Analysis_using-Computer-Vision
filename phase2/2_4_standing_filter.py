@@ -1,10 +1,5 @@
-"""Step 2.4 – Standing filter.
-
-Waiters standing at a table must not make it "occupied". We switch to the pose
-model (people + 17 body keypoints) and check whether the thigh is roughly
-horizontal (sitting) or vertical (standing). Standing people are drawn grey and
-ignored by the table logic.
-"""
+"""Step 2.4 – waiters standing at a table must not occupy it. The pose model tells sitting from standing;
+standing people are drawn grey and ignored."""
 from __future__ import annotations
 
 import sys
@@ -22,14 +17,14 @@ class StandingFilter(VideoStep):
 
     def __init__(self):
         super().__init__()
-        self.detector = PersonDetector(self.config.pose_model, self.config.conf)   # pose model!
-        self.duplicates = DuplicateFilter(self.config.dedupe_iou, self.config.dedupe_contain)
-        self.posture = PostureClassifier(self.config.sit_ratio)
+        self.detector = PersonDetector(self.config.pose_model, self.config.conf)
+        self.duplicate_filter = DuplicateFilter(self.config.dedupe_iou, self.config.dedupe_contain)
+        self.posture_classifier = PostureClassifier(self.config.sit_ratio)
         self.tables = TableManager.from_config(self.config)
 
     def process(self, frame, now):
-        people = self.duplicates.apply(self.detector.detect(frame))
-        self.posture.apply(people)
+        people = self.duplicate_filter.remove_duplicates(self.detector.detect(frame))
+        self.posture_classifier.classify_all(people)
         self.tables.update(now, people, seated_only=True)
 
         for person in people:

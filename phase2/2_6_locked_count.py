@@ -1,9 +1,5 @@
-"""Step 2.6 – Locked count.
-
-Instead of the raw per-frame number we use the most frequent value of the last
-``lock_window_sec`` seconds. The displayed ("locked") number only changes once a
-new value has been stable that long (see ``rcv.tables.CountSmoother``).
-"""
+"""Step 2.6 – stable guest count: the most frequent value of the last lock_window_sec seconds,
+which only changes once a new value has held that long."""
 from __future__ import annotations
 
 import sys
@@ -30,12 +26,12 @@ class LockedCount(VideoStep):
         for table in tables:
             color = Renderer.STATE_COLORS[table.state]
             self.renderer.polygon(frame, table.area, color)
-            self.renderer.label(frame, f"{table.id}: {table.guests} Gaeste (roh {table.raw_count})",
+            self.renderer.label(frame, f"{table.id}: {table.guests} Gaeste (roh {table.seated_in_frame})",
                                 table.area.top_point, color)
 
         self.renderer.people(frame, result.people)
         self.renderer.panel(frame, [f"Gaeste (stabil): {tables.guests}",
-                                    f"Gaeste (roh): {tables.raw_guests}"])
+                                    f"Gaeste (roh): {tables.seated_in_frame}"])
         return frame
 
 

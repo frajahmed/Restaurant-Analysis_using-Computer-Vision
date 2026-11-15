@@ -1,8 +1,4 @@
-"""Step 3.2 – Live numbers.
-
-In addition to the video, ``/stats`` returns the key figures as JSON; the page
-polls it once per second. Start: ``python main.py 3.2``
-"""
+"""Step 3.2 – besides the video, /stats returns the key figures as JSON; the page polls it every second."""
 from __future__ import annotations
 
 import sys
@@ -35,22 +31,20 @@ setInterval(async () => {
 
 
 class LiveAnalysis:
-    """Runs the full pipeline in the background; exposes the frame and the numbers."""
-
     def __init__(self, config: Config):
         self.config = config
         self.frames = FrameBuffer()
-        self.worker = BackgroundWorker(self._loop)
+        self.worker = BackgroundWorker(self._analyse_and_publish)
         self.renderer = Renderer()
         self._stats: dict = {}
-        self._lock = threading.Lock()
+        self._stats_lock = threading.Lock()
 
     @property
     def stats(self) -> dict:
-        with self._lock:
+        with self._stats_lock:
             return dict(self._stats)
 
-    def _loop(self, stop: threading.Event) -> None:
+    def _analyse_and_publish(self, stop: threading.Event) -> None:
         analyzer = RestaurantAnalyzer(self.config)
         with VideoSource(self.config.source, self.config.process_width) as source:
             for frame in source:
@@ -61,7 +55,7 @@ class LiveAnalysis:
                 self.renderer.tables(frame, analyzer.tables, now)
                 self.renderer.people(frame, result.people)
                 self.frames.put(encode_jpeg(frame))
-                with self._lock:
+                with self._stats_lock:
                     self._stats = analyzer.summary(result)
 
 

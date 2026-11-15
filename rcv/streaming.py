@@ -1,4 +1,3 @@
-"""Helpers for streaming processed video to a browser (phase 3 and the dashboard)."""
 from __future__ import annotations
 
 import asyncio
@@ -8,23 +7,17 @@ from typing import AsyncIterator, Callable
 import cv2
 import numpy as np
 
-#: Content type of a Motion-JPEG stream. Browsers show it directly in an ``<img>`` tag.
+# Motion-JPEG: browsers play this content type directly in an <img> tag, no player needed.
 MJPEG_MEDIA_TYPE = "multipart/x-mixed-replace; boundary=frame"
 
 
 def encode_jpeg(frame: np.ndarray, quality: int = 80) -> bytes | None:
-    """Encode a BGR image as JPEG bytes, or return ``None`` on failure."""
     ok, buffer = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
     return buffer.tobytes() if ok else None
 
 
 class FrameBuffer:
-    """Thread-safe holder for the latest JPEG frame.
-
-    The processing thread calls :meth:`put`; every connected browser reads
-    the newest frame through :meth:`mjpeg_stream`. Old frames are simply
-    replaced, so slow clients never slow down the analysis.
-    """
+    """Holds only the newest frame, so a slow browser never slows down the analysis thread."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -39,28 +32,23 @@ class FrameBuffer:
         with self._lock:
             return self._jpeg
 
-    async def mjpeg_stream(self, interval: float = 0.04) -> AsyncIterator[bytes]:
-        """Yield an endless MJPEG stream; each new frame is sent exactly once."""
-        last: bytes | None = None
+    async def mjpeg_stream(self, poll_interval_sec: float = 0.04) -> AsyncIterator[bytes]:
+        last_sent: bytes | None = None
         while True:
             jpeg = self.get()
-            if jpeg is not None and jpeg is not last:
-                last = jpeg
+            if jpeg is not None and jpeg is not last_sent:
+                last_sent = jpeg
                 yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n"
-            await asyncio.sleep(interval)
+            await asyncio.sleep(poll_interval_sec)
 
 
 class BackgroundWorker:
-    """Runs a function repeatedly in a daemon thread until :meth:`stop` is called.
-
-    The function receives a :class:`threading.Event`; it should return
-    (or check the event regularly) once the event is set.
-    """
+    """``target`` gets a stop event and must return soon after it is set."""
 
     def __init__(self, target: Callable[[threading.Event], None], name: str = "worker"):
         self._target = target
         self._name = name
-        self._stop = threading.Event()
+        self._stop_requested = threading.Event()
         self._thread: threading.Thread | None = None
 
     @property
@@ -68,15 +56,13 @@ class BackgroundWorker:
         return self._thread is not None and self._thread.is_alive()
 
     def start(self) -> None:
-        """Start the thread (stops a running one first)."""
         self.stop()
-        self._stop.clear()
-        self._thread = threading.Thread(target=self._target, args=(self._stop,),
+        self._stop_requested.clear()
+        self._thread = threading.Thread(target=self._target, args=(self._stop_requested,),
                                         name=self._name, daemon=True)
         self._thread.start()
 
-    def stop(self, timeout: float = 5.0) -> None:
-        """Ask the thread to stop and wait for it."""
+    def stop(self, timeout_sec: float = 5.0) -> None:
         if self.is_running:
-            self._stop.set()
-            self._thread.join(timeout=timeout)
+            self._stop_requested.set()
+            self._thread.join(timeout=timeout_sec)

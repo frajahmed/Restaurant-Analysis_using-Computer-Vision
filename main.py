@@ -17,26 +17,27 @@ sys.path.insert(0, str(ROOT))
 
 
 class CommandLine:
-    """Maps a command name to the script or module that implements it."""
-
     STEP_FOLDERS = ("phase1", "phase2", "phase3")
 
     def __init__(self) -> None:
-        # "phase2/2_7_table_timer.py" → step "2.7"
         self.steps: dict[str, Path] = {}
         for folder in self.STEP_FOLDERS:
             for script in sorted((ROOT / folder).glob("[0-9]_[0-9]_*.py")):
-                major, minor = script.name.split("_")[:2]
-                self.steps[f"{major}.{minor}"] = script
+                self.steps[self._step_number(script)] = script
+
+    @staticmethod
+    def _step_number(script: Path) -> str:
+        major, minor = script.name.split("_")[:2]
+        return f"{major}.{minor}"
 
     def run(self, argv: list[str]) -> None:
         command = argv[1] if len(argv) > 1 else "dashboard"
-        sys.argv = argv[:1] + argv[2:]      # pass remaining arguments to the script
+        sys.argv = argv[:1] + argv[2:]      # the step scripts read their own options from sys.argv
 
         try:
             self._dispatch(command)
         except (FileNotFoundError, RuntimeError) as exc:
-            # Expected problems (missing video, camera offline): short message instead of a traceback.
+            # A missing video or offline camera is a user problem: show a hint, not a traceback.
             print(f"\nFehler: {exc}\n")
             sys.exit(1)
 
@@ -56,12 +57,7 @@ class CommandLine:
 
     @staticmethod
     def make_test_video(target: Path = ROOT / "videos" / "restaurant.mp4") -> None:
-        """Write a short test video from the sample photos that ship with Ultralytics.
-
-        The photos show people (not a restaurant), but they are enough to see the
-        detection, the dashboard and the table logic working before a real video exists.
-        An existing video is never overwritten.
-        """
+        # The Ultralytics sample photos show people, not a restaurant, but are enough to try everything out.
         if target.exists():
             print(f"{target} existiert schon – wird nicht überschrieben.")
             return

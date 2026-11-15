@@ -1,8 +1,4 @@
-"""Step 2.7 – Table timer.
-
-Every visit gets a start, end, duration and guest count. Finished visits are
-printed to the console and appended to ``visits.csv``.
-"""
+"""Step 2.7 – every visit gets start, end, duration and guest count; finished visits go to visits.csv."""
 from __future__ import annotations
 
 import csv
@@ -19,9 +15,7 @@ from rcv.tables import Visit  # noqa: E402
 from rcv.render import format_duration  # noqa: E402
 
 
-class VisitLog:
-    """Writes finished visits to a CSV file."""
-
+class VisitCsvLog:
     HEADER = ["tisch", "start", "ende", "dauer_sek", "gaeste"]
 
     def __init__(self, path: Path):
@@ -37,7 +31,7 @@ class VisitLog:
             round(visit.duration, 1),
             visit.guests,
         ])
-        self._file.flush()      # keep the file usable while the script is running
+        self._file.flush()      # the file can be opened while the step is still running
 
     def close(self) -> None:
         self._file.close()
@@ -49,7 +43,7 @@ class TableTimer(VideoStep):
     def __init__(self):
         super().__init__()
         self.analyzer = RestaurantAnalyzer(self.config)
-        self.log = VisitLog(ROOT / "visits.csv")
+        self.visit_log = VisitCsvLog(ROOT / "visits.csv")
         self.visits: list[Visit] = []
 
     def process(self, frame, now):
@@ -58,23 +52,22 @@ class TableTimer(VideoStep):
 
         for visit in result.finished_visits:
             self.visits.append(visit)
-            self.log.write(visit)
+            self.visit_log.write(visit)
             print(f"[Besuch] {visit.table_id}: {visit.guests} Gäste, {format_duration(visit.duration)}")
 
         self.renderer.tables(frame, tables, now)
         self.renderer.people(frame, result.people)
 
-        average = sum(v.duration for v in self.visits) / len(self.visits) if self.visits else 0.0
+        average_duration = sum(v.duration for v in self.visits) / len(self.visits) if self.visits else 0.0
         self.renderer.panel(frame, [
             f"Gaeste: {tables.guests} / {self.config.total_seats}",
             f"Tische belegt: {tables.occupied_count}/{len(tables)}",
-            f"Besuche: {len(self.visits)}  Schnitt: {format_duration(average)}",
+            f"Besuche: {len(self.visits)}  Schnitt: {format_duration(average_duration)}",
         ])
         return frame
 
     def on_finish(self) -> None:
-        """Close the CSV file when the window is closed."""
-        self.log.close()
+        self.visit_log.close()
 
 
 if __name__ == "__main__":

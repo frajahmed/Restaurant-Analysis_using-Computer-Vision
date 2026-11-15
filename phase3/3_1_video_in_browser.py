@@ -1,8 +1,4 @@
-"""Step 3.1 – Video in the browser.
-
-The processed frames are streamed as MJPEG through FastAPI.
-Start: ``python main.py 3.1`` → open http://localhost:8000
-"""
+"""Step 3.1 – stream the processed frames to the browser as MJPEG. Start: python main.py 3.1"""
 from __future__ import annotations
 
 import sys
@@ -25,22 +21,20 @@ PAGE = "<body style='margin:0;background:#111'><img src='/video' style='width:10
 
 
 class PeopleStream:
-    """Detects people in the background and keeps the latest annotated frame."""
-
     def __init__(self, config: Config):
         self.config = config
         self.frames = FrameBuffer()
-        self.worker = BackgroundWorker(self._loop)
+        self.worker = BackgroundWorker(self._detect_and_publish)
         self.renderer = Renderer()
 
-    def _loop(self, stop: threading.Event) -> None:
+    def _detect_and_publish(self, stop: threading.Event) -> None:
         detector = PersonDetector(self.config.model, self.config.conf)
-        duplicates = DuplicateFilter(self.config.dedupe_iou, self.config.dedupe_contain)
+        duplicate_filter = DuplicateFilter(self.config.dedupe_iou, self.config.dedupe_contain)
         with VideoSource(self.config.source, self.config.process_width) as source:
             for frame in source:
                 if stop.is_set():
                     break
-                people = duplicates.apply(detector.detect(frame))
+                people = duplicate_filter.remove_duplicates(detector.detect(frame))
                 for person in people:
                     self.renderer.box(frame, person.box)
                 self.renderer.panel(frame, [f"Personen: {len(people)}"])

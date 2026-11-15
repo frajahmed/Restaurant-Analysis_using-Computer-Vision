@@ -1,17 +1,5 @@
-"""End-to-end check with the real YOLO models (needs ``ultralytics`` and the model weights).
-
-Builds a short test video from the two sample photos that ship with Ultralytics
-(``bus.jpg``: people standing in the street, ``zidane.jpg``: two people), then
-
-1. runs the full :class:`~rcv.analyzer.RestaurantAnalyzer` pipeline on it and
-   checks that people, keypoints and postures are found, and
-2. runs every OpenCV learning step (1.1 – 2.7) headless for a few frames.
-
-Used by the CI workflow inside the Docker image::
-
-    python tests/e2e_yolo.py                      # full check
-    python tests/e2e_yolo.py --make-video out.mp4 # only write the test video
-"""
+"""End-to-end check with the real YOLO models on a video built from the Ultralytics sample photos.
+Usage: python tests/e2e_yolo.py [--make-video out.mp4]"""
 from __future__ import annotations
 
 import argparse
@@ -30,7 +18,6 @@ WIDTH, HEIGHT, FPS = 1280, 720, 10
 
 
 def sample_images() -> list[np.ndarray]:
-    """The sample photos bundled with Ultralytics, letterboxed to 1280×720."""
     from ultralytics.utils import ASSETS
 
     images = []
@@ -47,7 +34,6 @@ def sample_images() -> list[np.ndarray]:
 
 
 def make_video(path: Path, seconds_per_image: int = 3) -> Path:
-    """Write a short MP4 that shows each sample photo for a few seconds."""
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), FPS, (WIDTH, HEIGHT))
     for image in sample_images():
         for _ in range(seconds_per_image * FPS):
@@ -57,7 +43,6 @@ def make_video(path: Path, seconds_per_image: int = 3) -> Path:
 
 
 def write_config(video: Path, path: Path) -> None:
-    """Test configuration: two tables covering the left and right half of the frame."""
     config = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     config.update(source=str(video), occupy_after_sec=0.5, free_after_sec=1.0, lock_window_sec=0.5,
                   tables=[
@@ -68,7 +53,6 @@ def write_config(video: Path, path: Path) -> None:
 
 
 def check_pipeline(config_path: Path) -> None:
-    """Real YOLO pose model through the whole analysis pipeline."""
     from rcv import Config, RestaurantAnalyzer, VideoSource
 
     config = Config.load(config_path)
@@ -87,11 +71,11 @@ def check_pipeline(config_path: Path) -> None:
     assert most_people >= 2, "YOLO hat in den Beispielbildern keine Personen gefunden"
     assert with_keypoints > 0, "Pose-Modell liefert keine Keypoints"
     assert postures - {"unknown"}, "Keine Haltung (sitzt/steht) erkannt"
-    json.dumps(summary)  # must be JSON-serialisable for the dashboard
+    json.dumps(summary)  # the dashboard sends it as JSON, so it must serialise
 
 
 def check_learning_steps(frames_per_step: int = 8) -> None:
-    """Run every OpenCV learning step headless: imshow is skipped, 'q' is pressed after N frames."""
+    # Headless: frames are counted instead of shown, and "q" is pressed after frames_per_step frames.
     shown = {"n": 0}
 
     def fake_imshow(*_args):
@@ -125,7 +109,7 @@ def main() -> None:
         config_path = Path(tmp) / "config.json"
         write_config(video, config_path)
 
-        # The learning steps load the default config → point it to the test config.
+        # The learning steps load the default config, so point it at the test config.
         os.environ["RCV_CONFIG"] = str(config_path)
         sys.path.insert(0, str(ROOT))
 

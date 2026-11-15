@@ -1,11 +1,5 @@
-"""Step 2.3 – Occupancy timer.
-
-A table only counts as occupied after someone has been there for
-``occupy_after_sec`` (walking past does not count), and only becomes free after
-it has been empty for ``free_after_sec`` (being hidden briefly does not count).
-
-    free ──person──▶ pending ──3 s──▶ occupied ──empty──▶ leaving ──6 s──▶ free
-"""
+"""Step 2.3 – occupied only after occupy_after_sec (walking past does not count),
+free only after free_after_sec empty (being hidden for a moment does not count)."""
 from __future__ import annotations
 
 import sys
@@ -24,12 +18,11 @@ class OccupancyTimer(VideoStep):
     def __init__(self):
         super().__init__()
         self.detector = PersonDetector(self.config.model, self.config.conf)
-        self.duplicates = DuplicateFilter(self.config.dedupe_iou, self.config.dedupe_contain)
+        self.duplicate_filter = DuplicateFilter(self.config.dedupe_iou, self.config.dedupe_contain)
         self.tables = TableManager.from_config(self.config)
 
     def process(self, frame, now):
-        people = self.duplicates.apply(self.detector.detect(frame))
-        # No posture yet → count everybody (standing people too).
+        people = self.duplicate_filter.remove_duplicates(self.detector.detect(frame))
         self.tables.update(now, people, seated_only=False)
 
         self.renderer.tables(frame, self.tables, now, show_guests=False)

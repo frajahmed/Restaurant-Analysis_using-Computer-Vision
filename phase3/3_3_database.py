@@ -1,9 +1,4 @@
-"""Step 3.3 – Database.
-
-Shows how visits are stored in SQLite and read back. The script fills a demo
-database (``demo.db``) with random data and prints some reports. The dashboard
-in ``app/`` does exactly this automatically.
-"""
+"""Step 3.3 – store visits in SQLite and read reports back, here with random demo data in demo.db."""
 from __future__ import annotations
 
 import random
@@ -19,23 +14,20 @@ from rcv.tables import Visit  # noqa: E402
 
 
 class DatabaseDemo:
-    """Fills a database with fake visits/snapshots and prints the reports."""
-
     def __init__(self, path: Path):
         self.db = Database(path)
 
-    def fill(self, visits: int = 20, hours: int = 6) -> None:
-        """Insert random visits and one snapshot every 5 minutes."""
+    def fill_with_random_data(self, visit_count: int = 20, hours: int = 6) -> None:
         self.db.clear()
         now = time.time()
-        for _ in range(visits):
+        for _ in range(visit_count):
             start = now - random.randint(600, hours * 3600)
             self.db.add_visit(Visit(f"T{random.randint(1, 3)}", start,
                                     start + random.randint(900, 5400), random.randint(1, 4)))
-        for minutes in range(0, hours * 60, 5):
-            self.db.add_snapshot(now - minutes * 60, random.randint(0, 10), random.randint(0, 3), 3)
+        for minutes_ago in range(0, hours * 60, 5):
+            self.db.add_snapshot(now - minutes_ago * 60, random.randint(0, 10), random.randint(0, 3), 3)
 
-    def report(self) -> None:
+    def print_reports(self) -> None:
         print("Heute:", self.db.today_summary())
         print("\nLetzte 5 Besuche:")
         for v in self.db.recent_visits(5):
@@ -49,5 +41,5 @@ class DatabaseDemo:
 
 if __name__ == "__main__":
     demo = DatabaseDemo(ROOT / "demo.db")
-    demo.fill()
-    demo.report()
+    demo.fill_with_random_data()
+    demo.print_reports()

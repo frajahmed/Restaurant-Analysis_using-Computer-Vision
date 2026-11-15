@@ -1,8 +1,4 @@
-"""Step 2.1 – Remove duplicates.
-
-YOLO sometimes returns two boxes for one person (e.g. full body + upper body).
-Grey = discarded duplicate, green = kept.
-"""
+"""Step 2.1 – YOLO sometimes boxes one person twice (full body + upper body). Grey = discarded, green = kept."""
 from __future__ import annotations
 
 import sys
@@ -21,19 +17,19 @@ class RemoveDuplicates(VideoStep):
     def __init__(self):
         super().__init__()
         self.detector = PersonDetector(self.config.model, self.config.conf)
-        self.duplicates = DuplicateFilter(self.config.dedupe_iou, self.config.dedupe_contain)
+        self.duplicate_filter = DuplicateFilter(self.config.dedupe_iou, self.config.dedupe_contain)
 
     def process(self, frame, now):
-        raw = self.detector.detect(frame)
-        kept = self.duplicates.apply(raw)
+        detected = self.detector.detect(frame)
+        kept = self.duplicate_filter.remove_duplicates(detected)
 
-        for person in raw:
-            if person not in kept:      # identity comparison (Person uses eq=False)
+        for person in detected:
+            if person not in kept:
                 self.renderer.box(frame, person.box, Color.GREY, "doppelt")
         for person in kept:
             self.renderer.box(frame, person.box, Color.GREEN)
 
-        self.renderer.panel(frame, [f"Roh: {len(raw)}", f"Ohne Duplikate: {len(kept)}"])
+        self.renderer.panel(frame, [f"Roh: {len(detected)}", f"Ohne Duplikate: {len(kept)}"])
         return frame
 
 
