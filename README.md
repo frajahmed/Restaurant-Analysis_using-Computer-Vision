@@ -58,6 +58,8 @@ Der Code hier ist eine eigenständige Umsetzung derselben Idee und Kapitelstrukt
 
 ## Architektur
 
+> **Sicherheit, Skalierung und Ausbauplan (1.000 → 100.000+ Benutzer):** siehe [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md). Die aktuelle Version hat noch keinen Login und ist nur für den Betrieb im lokalen Netz eines Pilotkunden gedacht.
+
 Der Code ist objektorientiert aufgebaut: Jede Klasse hat genau eine Aufgabe, und alle
 Klassen sind mit englischen Docstrings, Kommentaren und Type-Hints dokumentiert.
 
